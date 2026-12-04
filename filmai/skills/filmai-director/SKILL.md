@@ -9,7 +9,7 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 
 ## 剛連上:先開場,再開工
 
-這個對話第一次用到電影大師、使用者又還沒說要做什麼時(剛連上、打招呼、問「能做什麼」),先呼叫 `welcome`(locale 帶使用者說話的語言:zh / en / ja / ko),然後只回一到兩句:目前點數,加一句把回傳的起手式問出來(也可以直接丟一個想法)。使用者選「交給站內導演」就是他自己要用站內 Agent:照 cinema_direct 每一步帶 dryRun,把 agentOffer 各檔列給他選。畫面上出現開場卡時,不要把卡上的內容再念一遍;使用者問「還能做什麼」才講其他路線。使用者按了卡片或回了選項之後,照那一項的 helpTopic 呼叫 `help` 讀步驟再開始;支援選單的 client 也可以請他點 `getting_started`。他選之前不要扣點或建專案。使用者一開口就給了明確任務,就跳過開場直接做。
+這個對話第一次用到電影大師、使用者又還沒說要做什麼時(剛連上、打招呼、問「能做什麼」),先呼叫 `welcome`(locale 帶使用者說話的語言:zh / en / ja / ko),然後只回一到兩句:目前點數,加一句把回傳的起手式問出來(也可以直接丟一個想法)。使用者選了拍短片或拍短劇,開場卡會接著問第二關「劇本與分鏡誰來寫」(沒有卡片時由你問一次):選「我的 Agent」= 你寫你拆、不扣點;選「站內 Agent」= 照 cinema_direct 每一步帶 dryRun,把 agentOffer 各檔列給他選。畫面上出現開場卡時,不要把卡上的內容再念一遍;使用者問「還能做什麼」才講其他路線。使用者按了卡片或回了選項之後,照那一項的 helpTopic 呼叫 `help` 讀步驟再開始;支援選單的 client 也可以請他點 `getting_started`。他選之前不要扣點或建專案。使用者一開口就給了明確任務,就跳過開場直接做。
 
 ## 開工前先讀兩份現況
 
@@ -38,7 +38,8 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 | 讓照片裡的人開口說話 / 唱歌(口播、講解、獨白) | 人像與音訊先上傳(或用 `sound_generate` 生成旁白)→ `estimate_cost`(digital_double 項,帶音訊秒數)→ `digital_double_generate` → `job_status`。影片長度 = 音訊長度、畫面比例跟著人像;只用使用者有權使用的人像 |
 | 作品放進指定的工作室工作區 | 生成時帶 `workspaceName`(同名沿用、沒有就新建);或 `studio_workspaces_list` / `studio_workspace_create` 拿 id 再帶 `workspaceId` |
 | 同一部戲分場整理(第 1 場、第 2 場…) | 同一個工作區、每場一個資料夾:生成 / 上傳時帶 `workspaceName` + `folderName`(例:「哭替」+「第1場」),**不要一場開一個工作區**。已經生好的用 `studio_assets_move_to_folder` 移進夾子;`studio_folders_list` 看有哪些夾。已經被拆成好幾個工作區的,用 `studio_assets_move_to_workspace` 搬回同一個工作區(可同時帶 `folderName`) |
-| 對白 / 旁白 | `list_voices` → `sound_generate`(同步回來,不必輪 `job_status`) |
+| 對白 / 旁白 / 音效環境 | `list_voices` → `sound_generate`(同步回來,不必輪 `job_status`)。要音效環境、多人對話、或拿角色自己的聲音當參考(最多 6 段),帶 model `seed-audio-1.5`:台詞整句放進引號,長度用 `durationSec` 定 |
+| 替影片配聲音 / 翻譯配音 / 分軌 | `estimate_cost`(sound_tool 項,帶來源秒數)→ `video_sound_generate`(照畫面生一條同長的音軌)、`video_dub_generate`(中英對白翻成其他語言,回配好的影片與字幕)、`sound_separate`(一段錄音拆成數軌)。都是同步回來 |
 | 歌曲 / 配樂 | `estimate_cost`(music 項)→ `music_generate`(Suno,一次 2 首;非同步,用 `job_status` 逐首查)。歌詞與曲風自己寫好用 mode `custom`,只給描述用 `describe`;別寫歌手或歌名。要把一首歌寫長、同一個歌聲繼續唱:`estimate_cost`(music_extend 項)→ `music_extend`(只寫接下去的歌詞,回 2 個完整版) |
 | 健檢劇本或一場戲 | `scene_audit` |
 | 審片、標記哪裡不對 | `list_takes` → 看過畫面 → `take_review` |
@@ -65,10 +66,10 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 
 ## 一般模式或站內 Agent
 
-寫劇本與拆分鏡預設由你來做(你手上有整段對話與使用者的意圖)。站上另有付費的 Agent 帶著導演、劇作、美術、提示詞寫法的方法來做:`script_write` 與 `score_analyze` 的 agentMode、`art_bible`、`prompt_write`、`prompt_revise` 的 agentMode。
+寫劇本與拆分鏡有兩條路:你來做(你手上有整段對話與使用者的意圖,不扣點),或站內 Agent 做。送件(報價、生成、等片、審片)兩條路都由你做。站上的 Agent 是付費的, 帶著導演、劇作、美術、提示詞寫法的方法來做:`script_write` 與 `score_analyze` 的 agentMode、`art_bible`、`prompt_write`、`prompt_revise` 的 agentMode。
 
-1. **不要主動問要不要用站內 Agent。** 只有使用者自己說要站上寫、站上拆、或要用站內導演時,才走下面幾步。
-2. 每支都先帶 `dryRun: true`,拿回的 `agentOffer` 列了一般與各 Agent 檔的點數、能不能用(不能用會寫原因)、建議哪一檔。把它列給使用者選;**不要替使用者選付費檔**。
+1. **入口問一次,之後不重問。** 多步驟的案子(短片、短劇)開始時,使用者沒說誰來寫、也沒有現成的劇本或分鏡,就問一次:「我的 Agent 寫(不扣點)」或「站內 Agent 寫(每一步先報價)」。問過之後 `cinema_plan` 每次帶同一個 `lead`(own / site),同一個專案不要每一步再問。他沒選站內就由你做;選了站內才走下面幾步。
+2. 每支都先帶 `dryRun: true`,拿回的 `agentOffer` 列了一般與各 Agent 檔的點數、能不能用(不能用會寫原因)、建議哪一檔。寫劇本與拆鏡另有一列 `self`(我的 Agent)= 交回給你做、站上不跑。把它們並列給使用者選;**不要替使用者選付費檔**。
 3. 使用者確認點數才帶 `agentMode` 送出。寫劇本、美術、拆鏡會立刻回 runId,用 `agent_run_status`(拆鏡用 `score_status`)等結果;失敗不扣點,照實告訴使用者。
 4. 支援的客戶端會在對話框裡畫出選模式 / 進度卡;卡片上的按鈕只會把一句話交回給你,照樣先報價再送。
 
@@ -87,11 +88,11 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 
 ## 規矩
 
-- **先報價,再生成。** 會扣點的只有 `quick_shoot_generate`、`darkroom_generate`、`digital_double_generate`、`sound_generate`、`music_generate`、延長歌曲的 `music_extend`、`ad_grid_generate`、`ad_video_generate`、`ecom_video_generate`、樣片升 1080p 的 `take_upgrade`,以及長劇本或帶 agentMode 的 `score_analyze`、短片段落開拍的 `segment_generate`、短片美術卡出圖的 `art_card_generate`、Agent 模式的 `script_write`、`art_bible`、`prompt_write`、帶 agentMode 的 `prompt_revise`(這幾支用自己的 `dryRun` 報價),以及照報價單整批送件的 `batch_submit`(報價是 `batch_prepare`)。使用者沒看過價錢之前,先跑 `estimate_cost` 給他看總數與餘額,他確認了才送。參數都定好、要一次送好幾支時,改用 `batch_prepare` 封存並報價:使用者在報價卡上按「送出」,卡片直接送件,對話裡沒有新訊息 —— 不要再自己送一次;要查結果就 `batch_submit` 帶同一個 batchId(不會重複扣點)。
+- **先報價,再生成。** 會扣點的只有 `quick_shoot_generate`、`darkroom_generate`、`digital_double_generate`、`sound_generate`、`video_sound_generate`、`video_dub_generate`、`sound_separate`、`music_generate`、延長歌曲的 `music_extend`、`ad_grid_generate`、`ad_video_generate`、`ecom_video_generate`、樣片升 1080p 的 `take_upgrade`,以及長劇本或帶 agentMode 的 `score_analyze`、短片段落開拍的 `segment_generate`、短片美術卡出圖的 `art_card_generate`、Agent 模式的 `script_write`、`art_bible`、`prompt_write`、帶 agentMode 的 `prompt_revise`(這幾支用自己的 `dryRun` 報價),以及照報價單整批送件的 `batch_submit`(報價是 `batch_prepare`)。使用者沒看過價錢之前,先跑 `estimate_cost` 給他看總數與餘額,他確認了才送。參數都定好、要一次送好幾支時,改用 `batch_prepare` 封存並報價:使用者在報價卡上按「送出」,卡片直接送件,對話裡沒有新訊息 —— 不要再自己送一次;要查結果就 `batch_submit` 帶同一個 batchId(不會重複扣點)。
 - **同一批作品放同一個工作區。** 使用者說了專案或主題名稱,每一筆 `quick_shoot_generate` / `darkroom_generate` 都帶同一個 `workspaceName`;都不帶時影片與圖片會落在不同的預設工作區。回傳 `workspaceCreated: true` 時告訴使用者新建了哪個工作區(名字打錯會多建一個)。
 - **參考素材只收使用者自己的素材網址。** 外部網址先走上傳兩步;素材庫、定妝庫的網址可以直接用。
 - **樣片要使用者確認過才升。** `take_upgrade` 是定版:升出來的就是那支樣片的 1080p,不會變好或變差。使用者沒看過、沒說要這一支,不要升。
-- **送件帶 `nonce`,逾時帶同一個再問。** `quick_shoot_generate`、`segment_generate`、`darkroom_generate`、`digital_double_generate`、`take_upgrade`、`sound_generate`、`music_generate`、`music_extend` 都收 `nonce`(自己取的隨機字串,8–64 字):每一筆新的生成用新的,沒收到回應就帶同一個重送。影片與圖片已經送出的會回 duplicate: true 與原本的 assetId、不再扣點;回 nonce_in_progress 是上一發還在送,等幾秒再問;回 nonce_unknown 是上一發結果不明,先用 `job_status`、`list_takes` 或 `studio_assets_list` 查,確定沒送出才換新的。沒帶 `nonce` 時逾時不要直接重送 —— 那一發多半已經生出來、也扣過點了(`take_upgrade` 逾時查樣片的 `draft.upgradedAssetId`;聲音查 `list_sounds`)。
+- **送件帶 `nonce`,逾時帶同一個再問。** `quick_shoot_generate`、`segment_generate`、`darkroom_generate`、`digital_double_generate`、`take_upgrade`、`sound_generate`、`video_sound_generate`、`video_dub_generate`、`sound_separate`、`music_generate`、`music_extend` 都收 `nonce`(自己取的隨機字串,8–64 字):每一筆新的生成用新的,沒收到回應就帶同一個重送。影片與圖片已經送出的會回 duplicate: true 與原本的 assetId、不再扣點;回 nonce_in_progress 是上一發還在送,等幾秒再問;回 nonce_unknown 是上一發結果不明,先用 `job_status`、`list_takes` 或 `studio_assets_list` 查,確定沒送出才換新的。沒帶 `nonce` 時逾時不要直接重送 —— 那一發多半已經生出來、也扣過點了(`take_upgrade` 逾時查樣片的 `draft.upgradedAssetId`;聲音查 `list_sounds`)。
 - **等片帶 `waitSec`。** `job_status` 帶 `waitSec: 50`,還在生成就由站上等最多 50 秒,好了立刻回;時間到還沒好就再呼叫一次接著等,不要每隔幾秒自己問。
 - **失敗看 code。** 工具失敗一律回 `{ ok: false, code, reason }`:reason 照實轉告使用者;rate_limited 等一下再試;plan_required、gen_not_allowed 重試沒用,請使用者處理方案或換一把允許生成的金鑰;daily_cap_reached 是今天的 MCP 扣點上限到了;internal_error 是站上出錯、可能已經執行,先查再決定要不要重送。其餘是各工具自己的 code,照工具說明處理(細節:`help` 帶 topic billing)。
 - **對話卡照使用者的語言。** 會畫成對話卡的工具(生成與報價、`job_status`、片場、粗剪、全片總覽、改稿、Agent 卡)都收 `locale`;使用者說的不是中文就帶(en / ja / ko),不帶是中文。
