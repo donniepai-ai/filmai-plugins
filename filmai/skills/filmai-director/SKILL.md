@@ -23,7 +23,7 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 | 不確定用哪支、某個流程怎麼走 | `help`(可帶 topic:studio / digital_double / short_film / cinema_direct / post_edit / ad_ecom / sound / media / billing / hud / cut) |
 | 一部短片從寫劇本一路拍到成片 | `cinema_plan` 先列每一步(寫劇本、拆鏡、建美術卡與出圖、開拍、審片、定出片版與合成)的現況、模式與點數給使用者看、讓他改選,再照順序一步一步跑(選單裡的 `cinema_direct` 是同一套流程) |
 | 看餘額 | `get_balance` |
-| 算一批要花多少點 | `estimate_cost`。短片 / 短劇專案裡的開拍一段一個 segment 項(帶 projectId、segmentId;專案畫質與續拍都算進去,上一段還沒拍的續拍段照會續拍估),不要用 video 項 |
+| 算一批要花多少點 | 要送的(影片、圖片、段落開拍、數字替身、樣片升級)用 `batch_prepare` 報價,卡上按「送出」直接送件;只是詢價、比方案,或聲音、音樂、Agent 這幾類,用 `estimate_cost`。短片 / 短劇專案裡的開拍一段一個 segment 項(帶 projectId、segmentId;專案畫質與續拍都算進去,上一段還沒拍的續拍段照會續拍估),不要用 video 項 |
 | 拍一部短片(還沒有專案) | **預設由你寫劇本、你拆分鏡。** 劇本寫好後 `short_film_create` 帶 `script`(與 `engine`:sd25 預設、每段 30 秒寫 paragraph / sd2 每段 15 秒寫 shots)建專案,不扣點;再照 `help` 的 shot_format(格式)與 shot_method(拆法)拆好,用 `shoot_segments_append` 先帶 `checkOnly: true` 檢查、照回的清單修好再送。使用者明說要站上寫才用 `script_write`,要站上拆才用 `score_analyze`;使用者想要美術聖經時也要站上拆(見下面美術聖經那一列) |
 | 拍短劇(直式、一集一集) | `duanju_list` 看已有的劇;開新劇用 `duanju_series_create`(帶 `premise` 開空劇,或帶整部劇本照集標記自動分集;不扣點)→ 還沒建的集用 `duanju_episode_create` 帶你寫好的劇本建 → 照 shot_format 拆好用 `shoot_segments_append`(先 `checkOnly`;角色名、`location` 跟劇的名冊逐字一致)→ `segment_generate` 先 `dryRun` 報價再開拍。細節:`help` 帶 topic duanju |
 | 角色、場景、道具的美術聖經與錨點句 | 站上拆好總譜、建好美術卡後 `art_bible`(只有 Agent 模式、付費)→ `agent_run_status` 等。**它只接站上拆的總譜**:專案要用 `score_analyze` 拆過,你自己用 `shoot_segments_append` 送的分鏡跑不了(會擋下並說明)。這幾種做不了、也不要為了它去重拆:2.0 專案、沒有劇本的分鏡草稿(`shoot_draft_create` 建的)、劇本超過 10 場或估計超過 4 分鐘的(站上會分場拆)。使用者想要美術聖經,拆鏡之前就先問他要不要走站上拆;已經送了分鏡、建了卡才想用,先講清楚站上重拆會整份換掉現在的分鏡、場景名可能跟著變(重拆後再跑一次 `art_cards_extract`:沒有圖的場景卡多半會換成照新分鏡命名的卡;已經有圖的不改名 —— 新場景要另外出圖,同一個地方只是換了寫法的,可能要到站上改卡名才掛得上),他同意才重拆 |
@@ -44,10 +44,10 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 | 健檢劇本或一場戲 | `scene_audit` |
 | 審片、標記哪裡不對 | `list_takes` → 看過畫面 → `take_review` |
 | 同一段拍了好幾版要挑、整場照剪接順序看(片場 HUD) | `hud_open`:短片或短劇的一集只帶 `projectId`,段落與各段的 take 由站上現拉(短片專案的美術卡也會自動帶;短劇的一集不帶);什麼參數都不帶 = 打開最近的那一張看板。同一集只開一次,之後有變動用 `hud_update`。卡上的定版:影片是 `take_ok_cut`(短片 / 短劇看板帶 `setFinal: true`,同時設成出片版)、工作室的圖是 `studio_image_pin`、專案美術卡是 `art_card_pin`;「再拍一版」「再出一版」照樣先報價、使用者確認才送。細節先讀 `help` 帶 topic hud |
-| 先拍 480p 樣片省點,確認後再出 1080p | Seedance 2.5 用 480p 拍 → `job_status` 回 `draft` → 使用者看過、說要這一支 → `estimate_cost`(take_upgrade 項,帶 assetId)→ `take_upgrade` → `job_status` 等新的 assetId。成稿照樣片出、不重抽;樣片 14 天內有效、每支只升一次 |
+| 先拍 480p 樣片省點,確認後再出 1080p | Seedance 2.5 用 480p 拍 → `job_status` 回 `draft` → 使用者看過、說要這一支 → `batch_prepare`(calls 每項 `{ tool: "take_upgrade", args: { assetId } }`,要 4K 帶 resolution)報價,使用者在卡上按「送出」卡片就直接送 → `job_status` 等新的 assetId。成稿照樣片出、不重抽;樣片 14 天內有效、每支只升一次 |
 | 使用者說「這支 OK」「這支要」(標 OK 卡) | `take_ok_cut` 標上(任何生成好的影片都行;站上卡片左上角的 OK 也是同一個標記)。片場 HUD 上的「用 take N」標的也是它 |
 | 剪輯時「把 OK 卡剪進去」 | `ok_cut_timeline`:帶 `workspaceId`(再加 `folderId` 只剪那一場),順序預設照資料夾與拍攝先後,或用 `assetIds` 照導演計畫的剪接順序 → 照 `steps` 下載到資料夾、存 `.otio` → 匯入 DaVinci Resolve(手上有 Resolve 的 MCP 就用 `MediaPool.ImportTimelineFromFile`) |
-| OK 卡裡的 2.5 樣片最後一起轉 1080p | `ok_cut_list`(或 `ok_cut_timeline` 回的 `upgrade`)看待轉支數與合計點數 → 使用者確認 → 照清單順序逐支 `take_upgrade`(一支回應了再送下一支)→ 都 ready 後再叫一次 `ok_cut_timeline`,時間軸自動換成 1080p |
+| OK 卡裡的 2.5 樣片最後一起轉 1080p | `ok_cut_list`(或 `ok_cut_timeline` 回的 `upgrade`)看待轉支數與合計點數 → 把待轉的每支包成 `batch_prepare` 的一項(`{ tool: "take_upgrade", args: { assetId } }`,一張最多 20 支,多的分幾張)報價,使用者在卡上按「送出」直接送 → 都 ready 後再叫一次 `ok_cut_timeline`,時間軸自動換成 1080p |
 | 短片某一段要用哪一條當出片版 | `take_set_final`(只收生成好的 take;整部片合成與下載各段都用出片版,沒定過就是最新拍好的那一條)。`take_ok_cut` 不帶 `setFinal` 時只是剪接用的 OK 標記、`take_review` 是審片判讀,都不會改出片版;片場 HUD 在短片 / 短劇看板上的定版會帶 `setFinal: true`,標 OK 的同時把那一支設成出片版 |
 | 短片接成一支整部片 | `film_cut_render`(每段都要有拍好的片,用的是各段的出片版;最長 5 分鐘,不扣點)。在剪輯台或粗剪卡上剪過的片它不接 —— 請使用者到站上剪輯台輸出,或用 `film_cut_timeline` 把時間軸帶進剪輯軟體 |
 | 把整部片連起來看節奏、換順序、修頭尾、拿掉一段(粗剪) | 短片或短劇的一集:`film_cut_timeline` 帶 `projectId`(不扣點),對話裡會畫成粗剪卡,使用者在卡上連播、換順序、修頭尾、拿掉或加回一段,卡片自己存。使用者用說的(「第 3 段修頭半秒」「拿掉第 8 段」)就你來改:先 `film_cut_timeline` 拿 `revision` 與每段的入出點,改完用 `cut_plan_save` 帶 `expectedRevision` 存**整份**;回 `conflict` 就重讀再改,不要原樣重送。改的是站上剪輯台那一份,每段用哪一支、音量、配樂不會動。細節先讀 `help` 帶 topic cut |
@@ -88,7 +88,7 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 
 ## 規矩
 
-- **先報價,再生成。** 會扣點的只有 `quick_shoot_generate`、`darkroom_generate`、`digital_double_generate`、`sound_generate`、`video_sound_generate`、`video_dub_generate`、`sound_separate`、`music_generate`、延長歌曲的 `music_extend`、`ad_grid_generate`、`ad_video_generate`、`ecom_video_generate`、樣片升 1080p 的 `take_upgrade`,以及長劇本或帶 agentMode 的 `score_analyze`、短片段落開拍的 `segment_generate`、短片美術卡出圖的 `art_card_generate`、Agent 模式的 `script_write`、`art_bible`、`prompt_write`、帶 agentMode 的 `prompt_revise`(這幾支用自己的 `dryRun` 報價),以及照報價單整批送件的 `batch_submit`(報價是 `batch_prepare`)。使用者沒看過價錢之前,先跑 `estimate_cost` 給他看總數與餘額,他確認了才送。參數都定好、要一次送好幾支時,改用 `batch_prepare` 封存並報價:使用者在報價卡上按「送出」,卡片直接送件,對話裡沒有新訊息 —— 不要再自己送一次;要查結果就 `batch_submit` 帶同一個 batchId(不會重複扣點)。
+- **先報價,再生成。** 會扣點的只有 `quick_shoot_generate`、`darkroom_generate`、`digital_double_generate`、`sound_generate`、`video_sound_generate`、`video_dub_generate`、`sound_separate`、`music_generate`、延長歌曲的 `music_extend`、`ad_grid_generate`、`ad_video_generate`、`ecom_video_generate`、樣片升 1080p 的 `take_upgrade`,以及長劇本或帶 agentMode 的 `score_analyze`、短片段落開拍的 `segment_generate`、短片美術卡出圖的 `art_card_generate`、Agent 模式的 `script_write`、`art_bible`、`prompt_write`、帶 agentMode 的 `prompt_revise`(這幾支用自己的 `dryRun` 報價),以及照報價單整批送件的 `batch_submit`(報價是 `batch_prepare`)。使用者沒看過價錢之前不送。要送的影片、圖片、段落開拍、數字替身、樣片升級,參數定好就用 `batch_prepare` 封存並報價(一項也一樣):使用者在報價卡上按「送出」,卡片直接送件,對話裡沒有新訊息 —— 不要再自己送一次、也不要再問;要查結果就 `batch_submit` 帶同一個 batchId(不會重複扣點)。`estimate_cost` 只用在詢價、比方案,以及聲音、音樂、Agent 這幾類(全部是樣片升級的 `estimate_cost` 也會封存成報價單,一樣是卡片直接送)。
 - **同一批作品放同一個工作區。** 使用者說了專案或主題名稱,每一筆 `quick_shoot_generate` / `darkroom_generate` 都帶同一個 `workspaceName`;都不帶時影片與圖片會落在不同的預設工作區。回傳 `workspaceCreated: true` 時告訴使用者新建了哪個工作區(名字打錯會多建一個)。
 - **參考素材只收使用者自己的素材網址。** 外部網址先走上傳兩步;素材庫、定妝庫的網址可以直接用。
 - **樣片要使用者確認過才升。** `take_upgrade` 是定版:升出來的就是那支樣片的 1080p,不會變好或變差。使用者沒看過、沒說要這一支,不要升。
