@@ -16,6 +16,8 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 1. `filmai://style/me` —— 這位導演近 90 天的習慣:`defaults`(常用模型 / 畫質 / 比例 / 秒數)、他最常打掉 take 的原因。使用者這次沒指定的設定照 `defaults` 排;`enoughData` 為 false 時先問他。
 2. `filmai://cast` —— 定妝庫的演員。要固定角色的臉,讀 `filmai://cast/{actorId}` 拿主圖或造型網址,放進 `referenceImages`,描述裡用 `@圖片1`、`@圖片2` 指第幾張。
 
+接手的是工作室裡拍到一半的片(使用者說「接著拍」「現在到哪」「還缺什麼」),再多讀一份:`studio_workspaces_list` 找到那個工作區,`studio_film_state` 讀片場現況。不要從頭問使用者拍到哪一場。
+
 ## 使用者想做什麼 → 用哪支
 
 | 想做的事 | 工具 |
@@ -31,20 +33,22 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 | 要站上的 Agent 從描述寫送件稿 | `prompt_write`(付費,先 `dryRun` 報價) |
 | 把一段描述變成送件提示詞 | `prompt_compile`;一場戲好幾個鏡頭用 `prompt_compile_batch` 一次編完。回 `sendable` 為 false 就照 `warnings` 修正後重編,不要直接送。描述一律先編再送;自己已經寫好完整送件稿、只想送前看一眼,帶 `checkOnly: true`(只檢查、不改寫) |
 | 使用者想用說的改提示詞(「雨再大一點」) | `prompt_revise`:帶目前的稿與一句 `instruction`,回傳的 `threadId` 帶回來就接著改;免費次數用完(`dryRun` 看 `nextTurnCredits`)先報價再送 |
-| 拍一支影片 | `quick_shoot_generate` → `job_status` 等到 ready。`modelChoice: "kling-40"`(可靈 4.0)最長 30 秒、到 1080p,只收參考圖(≤10 張)、比例 16:9 / 9:16 / 1:1 / 21:9,提示詞先用 `prompt_compile` 帶同一個 modelChoice 編。`modelChoice: "magi-2"`(MAGI-2)最長 30 秒、**只有 1080p**(需 Auteur 以上方案)、原生對白與音效;收文字、參考圖(≤10 張)、參考影片與參考音訊(參考素材不另計費,提示詞裡說明要借它的什麼),不收 `voiceLines`、不能續拍首幀 —— 要接上一段,就把上一段的成片放進 `referenceVideos`、提示詞寫明從它的結尾接著拍,並帶上比例;台詞直接寫進提示詞。它的提示詞是結構化寫法(全片設定加時間軸分段),一樣先用 `prompt_compile` 帶同一個 modelChoice 編。`prompt` 傳編好的那一份(不要再改字);回傳的 `intake.compile` 是 `uncompiled` 就表示沒經過站上的編譯,`intake.checks` 與 `warnings` 照實轉告使用者。自己寫好完整送件稿、而且使用者明講要原樣送出,才帶 `raw: true` |
-| 後製:改一支既有的影片(移除物體、換東西、加特效、換風格、改台詞) | 先 `help` 帶 topic `post_edit` 讀選哪一家(Seedance 2.5 / 可靈 4.0 / 萬相 3.0)與編輯稿寫法,照它做:原片上傳(或用站上作品的網址)→ 抽幀盤點原片 → `estimate_cost`(video 項帶 `mode: "edit"` 與原片秒數)→ `quick_shoot_generate` 帶 `mode: "edit"` → `job_status` → 前後同一秒抽幀比對。原片超過 30 秒(萬相 15 秒)先在本機用 ffmpeg 切成短段再上傳(`ffmpeg -ss <起> -t <長> -i in.mp4 -c copy part1.mp4`,切點不準就拿掉 `-c copy` 重編碼),一段一段改。一次只改一件事;選單裡的 `post_edit` 是同一套流程 |
+| 拍一支影片 | `quick_shoot_generate` → `job_status` 等到 ready。`modelChoice` 現役的有 Seedance 2.5(`seedance-25`)、Seedance 2.0 Fast(`r2v-fast`)、HappyWan(`happywan` / `happywan-prime`,最長 45 秒)、可靈 4.5(`kling-45`,最長 45 秒)、PixVerse V7(`pixverse-v7`,最長 60 秒)、Muse Video 2(`muse-video-2`)、MAGI-2(`magi-2`);各檔的長度、畫質、收哪些參考素材差很多,選之前先讀 `help` 帶 topic studio,提示詞用 `prompt_compile` 帶同一個 modelChoice 編。可靈 4.0 與萬相 3.0 已下架,送了會被擋下、不扣點。`modelChoice: "magi-2"`(MAGI-2)最長 30 秒、**只有 1080p**、原生對白與音效;收文字、參考圖(≤10 張)、參考影片與參考音訊(參考素材不另計費,提示詞裡說明要借它的什麼),不收 `voiceLines`、不能續拍首幀 —— 要接上一段,就把上一段的成片放進 `referenceVideos`、提示詞寫明從它的結尾接著拍,並帶上比例;台詞直接寫進提示詞。它的提示詞是結構化寫法(全片設定加時間軸分段),一樣先用 `prompt_compile` 帶同一個 modelChoice 編。`prompt` 傳編好的那一份(不要再改字);回傳的 `intake.compile` 是 `uncompiled` 就表示沒經過站上的編譯,`intake.checks` 與 `warnings` 照實轉告使用者。自己寫好完整送件稿、而且使用者明講要原樣送出,才帶 `raw: true` |
+| 後製:改一支既有的影片(移除物體、換東西、加特效、換風格、改台詞) | 先 `help` 帶 topic `post_edit` 讀選哪一家(Seedance 2.5 / MAGI-2 / HappyWan)與編輯稿寫法,照它做:原片上傳(或用站上作品的網址)→ 抽幀盤點原片 → `estimate_cost`(video 項帶 `mode: "edit"` 與原片秒數)→ `quick_shoot_generate` 帶 `mode: "edit"` → `job_status` → 前後同一秒抽幀比對。原片超過 30 秒(HappyWan 45 秒)先在本機用 ffmpeg 切成短段再上傳(`ffmpeg -ss <起> -t <長> -i in.mp4 -c copy part1.mp4`,切點不準就拿掉 `-c copy` 重編碼),一段一段改。一次只改一件事;選單裡的 `post_edit` 是同一套流程 |
 | 一場戲拆成好幾段、要接得上 | 見下方「同場連戲續拍」:`quick_shoot_generate` 帶 `firstFrameFromAssetId`;要先看尾幀用 `take_last_frame` |
 | 出一張圖 | `darkroom_generate` → `job_status` |
 | 讓照片裡的人開口說話 / 唱歌(口播、講解、獨白) | 人像與音訊先上傳(或用 `sound_generate` 生成旁白)→ `estimate_cost`(digital_double 項,帶音訊秒數)→ `digital_double_generate` → `job_status`。影片長度 = 音訊長度、畫面比例跟著人像;只用使用者有權使用的人像 |
 | 作品放進指定的工作室工作區 | 生成時帶 `workspaceName`(同名沿用、沒有就新建);或 `studio_workspaces_list` / `studio_workspace_create` 拿 id 再帶 `workspaceId` |
-| 同一部戲分場整理(第 1 場、第 2 場…) | 同一個工作區、每場一個資料夾:生成 / 上傳時帶 `workspaceName` + `folderName`(例:「哭替」+「第1場」),**不要一場開一個工作區**。已經生好的用 `studio_assets_move_to_folder` 移進夾子;`studio_folders_list` 看有哪些夾。已經被拆成好幾個工作區的,用 `studio_assets_move_to_workspace` 搬回同一個工作區(可同時帶 `folderName`) |
+| 同一部戲分場整理(第 1 場、第 2 場…) | 同一個工作區、每場一個資料夾:生成 / 上傳時帶 `workspaceName` + `folderName`(例:「哭替」+「第1場」),**不要一場開一個工作區**。已經生好的用 `studio_assets_move_to_folder` 移進夾子;`studio_folders_list` 看有哪些夾。已經被拆成好幾個工作區的,用 `studio_assets_move_to_workspace` 搬回同一個工作區(可同時帶 `folderName`)。一場拆成好幾段時,每一段再帶段號 `slate`(例 9-03):同一個資料夾、同一個段號的影片是同一段的不同 take,重拍帶同一個段號;之前拍的沒帶,用 `studio_assets_set_slate` 補上。站上的「段」排法、片場現況、OK 卡的順序都照資料夾與段號排,沒帶的片歸不到任何一段 |
+| 接手拍到一半的片、看整部片拍到哪、哪裡沒接上、還缺幾段(片場現況) | `studio_film_state`(不扣點):只帶 `workspaceId` = 整部片一場一行(拍了幾段、選定幾段、清單上還沒拍幾段、全片的設定圖各用在哪幾場),加要處理的提醒;再帶 `folderId` = 那一場每一段的 take、選定的是哪一支、怎麼接上一段、用了哪幾組設定圖,以及清單上還沒拍的段。提醒有兩種:選定的片用的是設定圖的舊版(照原稿換成新主版重拍);這一段接的是上一段沒被選定的那支(改選那一支,或從選定的那支取尾幀重拍)—— 先講給使用者聽、報價,他確認才重拍。回的 notes(有幾支沒帶段號、沒歸資料夾)照實轉述。它讀的就是站上那一份:使用者在站上標了 OK、換了主版,你下一次讀就看得到。細節先讀 `help` 帶 topic studio |
+| 分鏡定了,把每場要拍哪幾段記到站上(拍攝清單) | `studio_plan_set`(不扣點):一場(`folderId`)送一次,`shots` 每段帶段號 `slate`、一句要拍什麼的 `brief`(不是提示詞)、`refs`(用哪幾組設定圖的名字,跟出圖時取的名字同一個寫法)。記上去之後,`studio_film_state` 帶 `folderId` 就列得出還沒拍的段,換一個對話、換一個 Agent 接手也知道還缺什麼;送件帶同一個 `folderName` 與 `slate`,拍好的段會自己從「還沒拍」移到「拍了」。站上的看片燈也讀這一份,但還在逐步開放,不要跟使用者說他在站上一定看得到。劇本、導演計畫、提示詞留在你手上,不要放進清單。改了分鏡再送一次(先看下方規矩) |
 | 對白 / 旁白 / 音效環境 | `list_voices` → `sound_generate`(同步回來,不必輪 `job_status`)。要音效環境、多人對話、或拿角色自己的聲音當參考(最多 6 段),帶 model `seed-audio-1.5`:台詞整句放進引號,長度用 `durationSec` 定 |
 | 替影片配聲音 / 翻譯配音 / 分軌 | `estimate_cost`(sound_tool 項,帶來源秒數)→ `video_sound_generate`(照畫面生一條同長的音軌)、`video_dub_generate`(中英對白翻成其他語言,回配好的影片與字幕)、`sound_separate`(一段錄音拆成數軌)。都是同步回來 |
 | 歌曲 / 配樂 | `estimate_cost`(music 項)→ `music_generate`(Suno,一次 2 首;非同步,用 `job_status` 逐首查)。歌詞與曲風自己寫好用 mode `custom`,只給描述用 `describe`;別寫歌手或歌名。要把一首歌寫長、同一個歌聲繼續唱:`estimate_cost`(music_extend 項)→ `music_extend`(只寫接下去的歌詞,回 2 個完整版) |
 | 健檢劇本或一場戲 | `scene_audit` |
 | 審片、標記哪裡不對 | `list_takes` → 看過畫面 → `take_review` |
 | 同一段拍了好幾版要挑、整場照剪接順序看(片場 HUD) | `hud_open`:短片或短劇的一集只帶 `projectId`,段落與各段的 take 由站上現拉(短片專案的美術卡也會自動帶;短劇的一集不帶);什麼參數都不帶 = 打開最近的那一張看板。同一集只開一次,之後有變動用 `hud_update`。卡上的定版:影片是 `take_ok_cut`(短片 / 短劇看板帶 `setFinal: true`,同時設成出片版)、工作室的圖是 `studio_image_pin`、專案美術卡是 `art_card_pin`;「再拍一版」「再出一版」照樣先報價、使用者確認才送。細節先讀 `help` 帶 topic hud |
-| 先拍 480p 樣片省點,確認後再出 1080p | Seedance 2.5 用 480p 拍 → `job_status` 回 `draft` → 使用者看過、說要這一支 → `batch_prepare`(calls 每項 `{ tool: "take_upgrade", args: { assetId } }`,要 4K 帶 resolution)報價,使用者在卡上按「送出」卡片就直接送 → `job_status` 等新的 assetId。成稿照樣片出、不重抽;樣片 14 天內有效、每支只升一次 |
+| 先拍 480p 樣片省點,確認後再出 1080p | Seedance 2.5 或可靈 4.5 用 480p 拍 → `job_status` 回 `draft` → 使用者看過、說要這一支 → `batch_prepare`(calls 每項 `{ tool: "take_upgrade", args: { assetId } }`,要 4K 帶 resolution,可靈 4.5 不收 4K)報價,使用者在卡上按「送出」卡片就直接送 → `job_status` 等新的 assetId。成稿照樣片出、不重抽;樣片 14 天內有效、每支只升一次 |
 | 使用者說「這支 OK」「這支要」(標 OK 卡) | `take_ok_cut` 標上(任何生成好的影片都行;站上卡片左上角的 OK 也是同一個標記)。片場 HUD 上的「用 take N」標的也是它 |
 | 剪輯時「把 OK 卡剪進去」 | `ok_cut_timeline`:帶 `workspaceId`(再加 `folderId` 只剪那一場),順序預設照資料夾與拍攝先後,或用 `assetIds` 照導演計畫的剪接順序 → 照 `steps` 下載到資料夾、存 `.otio` → 匯入 DaVinci Resolve(手上有 Resolve 的 MCP 就用 `MediaPool.ImportTimelineFromFile`) |
 | OK 卡裡的 2.5 樣片最後一起轉 1080p | `ok_cut_list`(或 `ok_cut_timeline` 回的 `upgrade`)看待轉支數與合計點數 → 把待轉的每支包成 `batch_prepare` 的一項(`{ tool: "take_upgrade", args: { assetId } }`,一張最多 20 支,多的分幾張)報價,使用者在卡上按「送出」直接送 → 都 ready 後再叫一次 `ok_cut_timeline`,時間軸自動換成 1080p |
@@ -88,7 +92,7 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 
 ## 規矩
 
-- **先報價,再生成。** 會扣點的只有 `quick_shoot_generate`、`darkroom_generate`、`digital_double_generate`、`sound_generate`、`video_sound_generate`、`video_dub_generate`、`sound_separate`、`music_generate`、延長歌曲的 `music_extend`、`ad_grid_generate`、`ad_video_generate`、`ecom_video_generate`、樣片升 1080p 的 `take_upgrade`,以及長劇本或帶 agentMode 的 `score_analyze`、短片段落開拍的 `segment_generate`、短片美術卡出圖的 `art_card_generate`、Agent 模式的 `script_write`、`art_bible`、`prompt_write`、帶 agentMode 的 `prompt_revise`(這幾支用自己的 `dryRun` 報價),以及照報價單整批送件的 `batch_submit`(報價是 `batch_prepare`)。使用者沒看過價錢之前不送。要送的影片、圖片、段落開拍、數字替身、樣片升級,參數定好就用 `batch_prepare` 封存並報價(一項也一樣):使用者在報價卡上按「送出」,卡片直接送件,對話裡沒有新訊息 —— 不要再自己送一次、也不要再問;要查結果就 `batch_submit` 帶同一個 batchId(不會重複扣點)。`estimate_cost` 只用在詢價、比方案,以及聲音、音樂、Agent 這幾類(全部是樣片升級的 `estimate_cost` 也會封存成報價單,一樣是卡片直接送)。
+- **先報價,再生成。** 會扣點的只有 `quick_shoot_generate`、`darkroom_generate`、`digital_double_generate`、`sound_generate`、`video_sound_generate`、`video_dub_generate`、`sound_separate`、`music_generate`、延長歌曲的 `music_extend`、`ad_grid_generate`、`ad_video_generate`、`ecom_video_generate`、樣片升 1080p 的 `take_upgrade`,以及長劇本或帶 agentMode 的 `score_analyze`、短片段落開拍的 `segment_generate`、短片美術卡出圖的 `art_card_generate`、Agent 模式的 `script_write`、`art_bible`、`prompt_write`、帶 agentMode 的 `prompt_revise`(這幾支用自己的 `dryRun` 報價),以及照報價單整批送件的 `batch_submit`(報價是 `batch_prepare`)。使用者沒看過價錢之前不送。要送的影片、圖片、段落開拍、數字替身、樣片升級,參數定好就用 `batch_prepare` 封存並報價(一項也一樣):使用者在報價卡上按「送出」,卡片直接送件,對話裡沒有新訊息 —— 不要再自己送一次、也不要再問;要查結果就 `batch_submit` 帶同一個 batchId(不會重複扣點)。`estimate_cost` 只用在詢價、比方案,以及聲音、音樂、Agent 這幾類(它只報價、不封存報價單)。
 - **同一批作品放同一個工作區。** 使用者說了專案或主題名稱,每一筆 `quick_shoot_generate` / `darkroom_generate` 都帶同一個 `workspaceName`;都不帶時影片與圖片會落在不同的預設工作區。回傳 `workspaceCreated: true` 時告訴使用者新建了哪個工作區(名字打錯會多建一個)。
 - **參考素材只收使用者自己的素材網址。** 外部網址先走上傳兩步;素材庫、定妝庫的網址可以直接用。
 - **樣片要使用者確認過才升。** `take_upgrade` 是定版:升出來的就是那支樣片的 1080p,不會變好或變差。使用者沒看過、沒說要這一支,不要升。
@@ -101,8 +105,19 @@ description: 電影大師(filmai.ai)的導演指南 —— 使用者要在電影
 - **`script_write` 會整份換掉專案劇本。** 專案已有劇本時,先告訴使用者,他同意了才帶 `replaceExisting: true`。
 - **`score_analyze` 會整份換掉專案段落。** 專案已有段落時,先告訴使用者會換掉幾段、已生成的影片會脫鉤,他同意了才帶 `replaceExisting: true`。
 - **`art_cards_extract` 重跑會換掉一部分還沒有圖的卡。** 已經有圖的保留;還沒有圖、但 `art_bible` 寫回過或使用者改過錨點句的卡,這次又抽到同一個角色 / 場景 / 道具就原卡保留(提示詞、鎖定詞、錨點句不動);其餘沒有圖的舊卡換成這次分析的結果,劇本裡已經沒有的歸檔。這次新建的卡不會照美術聖經寫(要再跑一次付費的 `art_bible` 才會補上)。專案已經有卡時,先用 `list_art_cards` 看哪幾張還沒有圖、告訴使用者哪些可能被換掉,他同意了才重跑。
+- **`studio_plan_set` 同段號是改寫,拿掉也不留舊版。** 同一份清單使用者在站上也會改。重送之前先用 `studio_film_state` 帶 `folderId` 讀一次現在的清單:站上改過的段不要原樣蓋回去;要拿掉段(`remove`),先告訴使用者是哪幾段,他同意了才送。
 - **劇本改寫要使用者點頭。** `scene_audit` 給的是診斷與修法,先列給他選,他同意了才動筆。
 - 回傳帶 `lowBalance` 時提醒使用者餘額快不夠了。
+
+## 有終端機時:上傳、等片、下載用命令列 `filmai`
+
+你能下 shell 指令時,本機檔案進出改用命令列工具 `filmai`(npm 套件,`npx filmai` 不用裝),比自己 PUT、curl 省事,檔名也不會錯:
+
+- 上傳:`npx filmai upload 檔案… --workspace <工作區> --folder <資料夾> --json`,回每個檔的 `assetId` 與 `url`(取代 `media_upload_url` → PUT → `media_upload_commit`)。
+- 等片:`npx filmai wait <assetId…> --json`。逾時照樣不要重送,再跑一次 `wait`。
+- 下載:`npx filmai download --assets id,id --to <資料夾>` 或 `--project <projectId>`,檔名照 `fileName`(樣片的 `_draft`、MOV 的 `.mov` 都保留)。
+- 第一次用先 `npx filmai whoami`;沒登入就請使用者自己在終端機跑 `npx filmai login`(會開瀏覽器按「允許」),不要替他登入或要金鑰。
+- 生成照舊用 MCP 工具,報價、確認的規矩不變。命令列的 `call` 呼叫會扣點的工具時要加 `--yes` 才會送,**只在使用者確認過報價之後**才加。
 
 ## 連線
 
